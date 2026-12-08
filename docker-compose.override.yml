@@ -17,6 +17,7 @@ services:
     environment:
       VITE_USE_POLLING: "true"
       API_PROXY_TARGET: http://api:8000  # kam Vite posiela /api (pozri vite.config.ts)
+      SKYBOW_TRIGGER_URL: ${SKYBOW_TRIGGER_URL:-}  # kam Vite posiela /skybow (pozri vite.config.ts)
     volumes:
       - ./frontend:/app        # zmeny v kóde sa hneď prejavia v prehliadači
       - /app/node_modules      # node_modules ostane z kontajnera (Linux), neprekryje ho priečinok z Windows

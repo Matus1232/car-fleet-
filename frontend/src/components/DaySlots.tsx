@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { createBooking, deleteBooking, errorMessage, UnauthorizedError } from '../api'
+import { createSkybowReservation, deleteBooking, errorMessage, UnauthorizedError } from '../api'
 import { addDays, formatDayLong, weekdayIndex } from '../dates'
 import { BOOKING_HORIZON_DAYS, dayState, isSlotPast, SLOT_HOURS, slotLabel, slotStyle } from '../slots'
 import type { Booking } from '../types'
+import { PRICES } from './PriceListPage'
 
 type Props = {
   day: string // otvorený deň, napr. "2026-11-23"
@@ -12,6 +13,7 @@ type Props = {
   onSelectDay: (day: string) => void
   onChanged: () => void // pribudla alebo zmizla rezervácia -> rodič načíta dáta znova
   onUnauthorized: () => void
+  userEmail: string // e-mail prihláseného; skybow podľa neho nájde alebo založí zákazníka
 }
 
 // Najbližší pracovný deň v danom smere (1 = dopredu, -1 = dozadu). Víkendy preskočí.
@@ -23,9 +25,16 @@ function nextWorkday(day: string, step: 1 | -1): string {
 
 // Jeden deň rozdelený na hodinové termíny. Voľný termín je farebné tlačidlo; po kliknutí
 // sa pod termínmi objaví formulár na potvrdenie rezervácie.
-function DaySlots({ day, bookings, onBack, onSelectDay, onChanged, onUnauthorized }: Props) {
+function DaySlots({ day, bookings, onBack, onSelectDay, onChanged, onUnauthorized, userEmail }: Props) {
   const [selectedHour, setSelectedHour] = useState<number | null>(null)
   const [note, setNote] = useState('')
+  // Údaje pre skybow. Po odoslaní ich nemažeme, pri ďalšej rezervácii sa zídu znova.
+  const [meno, setMeno] = useState('')
+  const [telefon, setTelefon] = useState('')
+  const [spz, setSpz] = useState('')
+  const [typServisu, setTypServisu] = useState(PRICES[0].name)
+  // Správa po úspešnom odoslaní; null = zatiaľ nič.
+  const [sent, setSent] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,9 +61,21 @@ function DaySlots({ day, bookings, onBack, onSelectDay, onChanged, onUnauthorize
     if (selectedHour === null) return
 
     setError(null)
+    setSent(null)
     setSaving(true)
     try {
-      await createBooking({ booking_date: day, hour: selectedHour, note })
+      // Rezervácia ide do skybowu (SharePoint). Termín posielame ako dátum a čas začiatku.
+      const hour = String(selectedHour).padStart(2, '0')
+      await createSkybowReservation({
+        meno,
+        email: userEmail,
+        telefon,
+        typServisu,
+        termin: `${day}T${hour}:00:00`,
+        spz,
+        popis: note,
+      })
+      setSent(`Žiadosť o termín ${slotLabel(selectedHour)} sme odoslali. Potvrdenie príde na ${userEmail}.`)
       setSelectedHour(null)
       setNote('')
       onChanged()
@@ -151,6 +172,7 @@ function DaySlots({ day, bookings, onBack, onSelectDay, onChanged, onUnauthorize
 
       <div className="day-body">
         {error && <p className="error">{error}</p>}
+        {sent && <p className="success">{sent}</p>}
         {state === 'far' && (
           <p className="hint">Rezervovať sa dá najviac {BOOKING_HORIZON_DAYS} dní dopredu.</p>
         )}
@@ -164,13 +186,44 @@ function DaySlots({ day, bookings, onBack, onSelectDay, onChanged, onUnauthorize
         {selectedHour !== null && (
           <form className="booking-form" onSubmit={handleSubmit}>
             <label className="grow">
+              Meno a priezvisko
+              <input value={meno} onChange={(e) => setMeno(e.target.value)} maxLength={100} required autoFocus />
+            </label>
+            <label>
+              Telefón
+              <input
+                type="tel"
+                value={telefon}
+                onChange={(e) => setTelefon(e.target.value)}
+                maxLength={30}
+                placeholder="0900 123 456"
+              />
+            </label>
+            <label>
+              ŠPZ
+              <input
+                value={spz}
+                onChange={(e) => setSpz(e.target.value.toUpperCase())}
+                maxLength={10}
+                placeholder="BA123AB"
+                required
+              />
+            </label>
+            <label>
+              Typ servisu
+              <select value={typServisu} onChange={(e) => setTypServisu(e.target.value)}>
+                {PRICES.map((item) => (
+                  <option key={item.name}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="grow">
               Poznámka pre servis (nepovinné)
               <input
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={200}
-                placeholder="napr. Octavia BA123AB, výmena oleja"
-                autoFocus
+                placeholder="napr. klepanie pri brzdení"
               />
             </label>
             <button type="submit" disabled={saving}>

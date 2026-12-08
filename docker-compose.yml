@@ -35,6 +35,9 @@ services:
 
   web:
     build: ./frontend
+    environment:
+      # URL HTTP triggera v skybowe (aj s kľúčom). Prázdna = ostane zástupná hodnota z Dockerfile.
+      SKYBOW_TRIGGER_URL: ${SKYBOW_TRIGGER_URL:-http://127.0.0.1:9/skybow-nie-je-nastaveny}
     ports:
       - "5173:80"  # aplikácia na http://localhost:5173 (tá istá adresa ako pri npm run dev, sedí na CORS_ORIGINS)
     depends_on:

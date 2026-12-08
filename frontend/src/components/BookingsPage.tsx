@@ -8,12 +8,13 @@ import UpcomingBookings from './UpcomingBookings'
 
 type Props = {
   isAdmin: boolean
+  userEmail: string
   onUnauthorized: () => void
 }
 
 // Stránka s rezerváciami: veľký kalendár mesiaca, po kliknutí na deň hodinové termíny
 // toho dňa a pod tým zoznam najbližších rezervácií.
-function BookingsPage({ isAdmin, onUnauthorized }: Props) {
+function BookingsPage({ isAdmin, userEmail, onUnauthorized }: Props) {
   // Zobrazený mesiac ako text "2026-11". today() vráti "2026-11-16", prvých 7 znakov je mesiac.
   const [month, setMonth] = useState(() => today().slice(0, 7))
   // Otvorený deň ("2026-11-23"); null = je vidieť kalendár celého mesiaca.
@@ -91,6 +92,7 @@ function BookingsPage({ isAdmin, onUnauthorized }: Props) {
           onSelectDay={openDay}
           onChanged={reload}
           onUnauthorized={onUnauthorized}
+          userEmail={userEmail}
         />
       )}
 

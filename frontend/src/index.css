@@ -452,7 +452,8 @@ label {
   font-weight: 500;
 }
 
-input {
+input,
+select {
   padding: 8px 12px;
   font: inherit;
   font-size: 0.95rem;
@@ -462,11 +463,13 @@ input {
   border-radius: var(--radius);
 }
 
-input:hover {
+input:hover,
+select:hover {
   border-color: var(--muted);
 }
 
-input:focus {
+input:focus,
+select:focus {
   outline: none;
   border-color: var(--text);
   box-shadow: 0 0 0 3px rgb(17 20 24 / 0.1);
@@ -558,6 +561,17 @@ td .actions {
   color: var(--danger);
   background: #fef3f2;
   border: 1px solid #fecdca;
+  border-radius: var(--radius);
+}
+
+/* Potvrdenie, že sa niečo podarilo (napr. odoslaná rezervácia) */
+.success {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+  color: #067647;
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
   border-radius: var(--radius);
 }
 
