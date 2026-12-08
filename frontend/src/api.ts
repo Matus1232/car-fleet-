@@ -3,6 +3,7 @@ import type {
   BookingInput,
   ServiceRecord,
   ServiceRecordInput,
+  SkybowReservationInput,
   StkFilter,
   User,
   Vehicle,
@@ -207,4 +208,24 @@ export async function createBooking(data: BookingInput): Promise<Booking> {
 
 export async function deleteBooking(id: number): Promise<void> {
   await request(`/bookings/${id}`, { method: 'DELETE' }, BOOKING_ERRORS)
+}
+
+// Rezervácia servisu ide do skybowu (SharePoint), nie na náš backend. Voláme /skybow na našej
+// adrese a Vite (vývoj) alebo nginx (produkcia) ju pošle na URL HTTP triggera aj s kľúčom.
+// Kľúč tak nie je v kóde v prehliadači a CORS netreba.
+// skybow odpovie hneď, že požiadavku zaradil na spracovanie. Či sa servis naozaj vytvoril,
+// sa dozvieme z API logov v SharePointe, zákazník z e-mailu.
+export async function createSkybowReservation(data: SkybowReservationInput): Promise<void> {
+  const response = await fetch('/skybow', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ operation: 'createReservation', ...data }),
+  })
+
+  if (response.status === 404) {
+    throw new Error('Rezervácie nie sú napojené na skybow (chýba SKYBOW_TRIGGER_URL).')
+  }
+  if (!response.ok) {
+    throw new Error(`Odoslanie rezervácie zlyhalo (chyba ${response.status}).`)
+  }
 }

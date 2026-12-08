@@ -11,7 +11,7 @@ type PriceItem = {
 // Cenník je zatiaľ napevno vo frontende. Mení sa zriedka a nikto ho neupravuje v aplikácii,
 // takže tabuľka v databáze a endpoint by boli zbytočná práca navyše. Keby ho mal meniť admin
 // cez obrazovku, presunul by sa na backend rovnako ako autá.
-const PRICES: PriceItem[] = [
+export const PRICES: PriceItem[] = [
   { name: 'Výmena oleja a filtra', detail: 'olej, olejový filter, kontrola kvapalín', price: 59, from: true },
   { name: 'Diagnostika', detail: 'načítanie chýb z riadiacej jednotky a vyhodnotenie', price: 35 },
   { name: 'Kontrola pred STK', detail: 'svetlá, brzdy, tlmiče, pneumatiky, výfuk', price: 25 },

@@ -1,6 +1,10 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// Celá URL HTTP triggera zo skybowu (Triggered Action „API - nova rezervacia“ → záložka Trigger).
+// Obsahuje aj kľúč (parameter code), preto je v .env a nie v kóde. Nenastavená = /skybow vráti 404.
+const skybowUrl = process.env.SKYBOW_TRIGGER_URL ? new URL(process.env.SKYBOW_TRIGGER_URL) : null
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -17,6 +21,15 @@ export default defineConfig({
         target: process.env.API_PROXY_TARGET ?? 'http://localhost:8000',
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
+      // Rezervácie servisu: POST /skybow pošle Vite na URL triggera v skybowe aj s kľúčom.
+      // Prehliadač vidí len našu adresu, takže kľúč nie je v jeho kóde a CORS netreba.
+      ...(skybowUrl && {
+        '/skybow': {
+          target: skybowUrl.origin,
+          changeOrigin: true, // Host hlavička = adresa skybowu, nie localhost
+          rewrite: () => skybowUrl.pathname + skybowUrl.search,
+        },
+      }),
     },
   },
 })

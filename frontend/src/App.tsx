@@ -124,7 +124,7 @@ function App() {
             />
             <Route
               path="/bookings"
-              element={<BookingsPage isAdmin={isAdmin} onUnauthorized={handleUnauthorized} />}
+              element={<BookingsPage isAdmin={isAdmin} userEmail={user.email} onUnauthorized={handleUnauthorized} />}
             />
             <Route path="/prices" element={<PriceListPage />} />
             <Route path="/shop" element={<ShopPage />} />
