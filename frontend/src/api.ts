@@ -3,6 +3,7 @@ import type {
   BookingInput,
   ServiceRecord,
   ServiceRecordInput,
+  SkybowCustomerInput,
   SkybowReservationInput,
   StkFilter,
   User,
@@ -227,5 +228,20 @@ export async function createSkybowReservation(data: SkybowReservationInput): Pro
   }
   if (!response.ok) {
     throw new Error(`Odoslanie rezervácie zlyhalo (chyba ${response.status}).`)
+  }
+}
+
+// Nový zákazník po registrácii ide do skybowu tou istou cestou ako rezervácia (/skybow), len s inou
+// operáciou. skybow ho podľa e-mailu založí v SharePointe a pošle mu uvítací mail; ak už existuje,
+// neurobí nič.
+export async function createSkybowCustomer(data: SkybowCustomerInput): Promise<void> {
+  const response = await fetch('/skybow', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ operation: 'createCustomer', ...data }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Odoslanie zákazníka do skybowu zlyhalo (chyba ${response.status}).`)
   }
 }

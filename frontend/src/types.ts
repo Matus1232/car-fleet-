@@ -78,7 +78,7 @@ export type VehiclePage = {
 }
 
 // Čo posielame do skybowu (SharePoint) pri rezervácii servisu. Názvy kľúčov musia sedieť
-// s tými, ktoré číta Triggered Action „API - nova rezervacia“ ([[@Variables.parser]].meno atď.).
+// s tými, ktoré číta Triggered Action „API - nova rezervacia“ ([[@Variables.data]].meno atď.).
 export type SkybowReservationInput = {
   meno: string
   email: string
@@ -87,4 +87,11 @@ export type SkybowReservationInput = {
   termin: string // dátum a čas začiatku, napr. "2026-12-15T09:00:00"
   spz: string
   popis: string
+}
+
+// Čo posielame do skybowu pri registrácii: skybow podľa e-mailu založí zákazníka a pošle uvítací mail.
+export type SkybowCustomerInput = {
+  meno: string
+  email: string
+  telefon: string
 }
