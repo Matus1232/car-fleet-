@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import { errorMessage, login, register } from '../api'
+import { createSkybowCustomer, errorMessage, login, register } from '../api'
 
 type Props = {
   onLogin: () => Promise<void> // volá sa po registrácii a prihlásení (pozri LoginForm)
 }
 
 function RegisterForm({ onLogin }: Props) {
+  const [meno, setMeno] = useState('')
   const [email, setEmail] = useState('')
+  const [telefon, setTelefon] = useState('')
   const [password, setPassword] = useState('')
   const [passwordAgain, setPasswordAgain] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +29,9 @@ function RegisterForm({ onLogin }: Props) {
     setLoading(true)
     try {
       await register(email, password)
+      // Zákazníka pošleme aj do skybowu (SharePoint), ten mu pošle uvítací mail. Keď sa to nepodarí,
+      // registráciu kvôli tomu nezastavíme: skybow zákazníka založí aj pri jeho prvej rezervácii.
+      await createSkybowCustomer({ meno, email, telefon }).catch(() => {})
       // Registrácia neprihlasuje, tak používateľa rovno prihlásime tými istými údajmi.
       await login(email, password)
       await onLogin()
@@ -43,6 +48,17 @@ function RegisterForm({ onLogin }: Props) {
       <p className="hint">Po registrácii si môžeš rezervovať termín servisu.</p>
 
       <label>
+        Meno a priezvisko
+        <input
+          value={meno}
+          onChange={(event) => setMeno(event.target.value)}
+          autoComplete="name"
+          maxLength={100}
+          required
+        />
+      </label>
+
+      <label>
         E-mail
         <input
           type="email"
@@ -50,6 +66,18 @@ function RegisterForm({ onLogin }: Props) {
           onChange={(event) => setEmail(event.target.value)}
           autoComplete="email"
           required
+        />
+      </label>
+
+      <label>
+        Telefón
+        <input
+          type="tel"
+          value={telefon}
+          onChange={(event) => setTelefon(event.target.value)}
+          autoComplete="tel"
+          maxLength={30}
+          placeholder="0900 123 456"
         />
       </label>
 
