@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -17,6 +19,7 @@ router = APIRouter(
     tags=["services"],
     dependencies=[Depends(require_admin)],
 )
+logger = logging.getLogger(__name__)
 
 
 def _vehicle_not_found() -> HTTPException:
@@ -53,6 +56,10 @@ def create_service(
         db.rollback()
         raise _vehicle_not_found() from exc
     db.refresh(record)
+    logger.info(
+        "Service record created",
+        extra={"event": "service_created", "service_id": record.id, "vehicle_id": vehicle_id},
+    )
     return record
 
 
@@ -71,3 +78,7 @@ def delete_service(
     db.commit()
     if result.rowcount == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Service record not found")
+    logger.info(
+        "Service record deleted",
+        extra={"event": "service_deleted", "service_id": service_id, "vehicle_id": vehicle_id},
+    )

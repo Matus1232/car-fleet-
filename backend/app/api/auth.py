@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import client_ip, get_current_user, get_token
 from app.api.users import save_user
 from app.core.config import settings
+from app.core.logging_setup import bind_user
 from app.core.rate_limit import RateLimiter, RateLimitExceeded
 from app.core.security import (
     ACCESS_COOKIE,
@@ -22,6 +24,7 @@ from app.models.user import Role, User
 from app.schemas.user import Token, UserRead, UserRegister, normalize_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 
 # Hash, voči ktorému overujeme heslo, keď email v databáze neexistuje. Overenie hesla trvá
 # ~50 ms; keby sme pri neznámom emaile odpovedali hneď, útočník by podľa rýchlosti odpovede
@@ -67,6 +70,10 @@ def register(data: UserRegister, request: Request, db: Session = Depends(get_db)
         # Na rozdiel od prihlásenia pokus nevraciame: počíta sa každá registrácia, aj úspešná.
         register_limiter.acquire(client_ip(request))
     except RateLimitExceeded as exc:
+        logger.warning(
+            "Registration rate limit exceeded",
+            extra={"event": "register_rate_limited", "retry_after": exc.retry_after},
+        )
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Too many registration attempts, try again later",
@@ -76,7 +83,9 @@ def register(data: UserRegister, request: Request, db: Session = Depends(get_db)
     hashed = hash_password(data.password.get_secret_value())
     # Obsadený email skončí ako 409. Prezradí to, že účet existuje, ale bez overovania emailu
     # sa tomu nedá vyhnúť: človek musí vedieť, prečo sa nezaregistroval.
-    return save_user(db, User(email=data.email, hashed_password=hashed, role=Role.DRIVER))
+    user = save_user(db, User(email=data.email, hashed_password=hashed, role=Role.DRIVER))
+    logger.info("User registered", extra={"event": "user_registered", "target_user_id": user.id})
+    return user
 
 
 @router.post("/token", response_model=Token)
@@ -98,15 +107,30 @@ def login(
         # requestov naraz neprešlo cez limit. Pri úspechu ho na konci vrátime.
         attempt = login_limiter.acquire(ip)
     except RateLimitExceeded as exc:
+        logger.warning(
+            "Login rate limit exceeded",
+            extra={"event": "login_rate_limited", "retry_after": exc.retry_after},
+        )
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Too many failed login attempts, try again later",
             headers={"Retry-After": str(exc.retry_after)},
         ) from exc
 
-    user = db.scalar(select(User).where(User.email == normalize_email(form.username)))
+    email = normalize_email(form.username)
+    user = db.scalar(select(User).where(User.email == email))
     password_ok = verify_password(form.password, user.hashed_password if user else DUMMY_HASH)
     if user is None or not password_ok:
+        # Klient sa dôvod nedozvie, ale v logu ho mať chceme: keď niekto napíše "neviem sa
+        # prihlásiť", hneď vidno, či má preklep v emaile, alebo zlé heslo. Heslo nikdy nelogujeme.
+        logger.warning(
+            "Login failed",
+            extra={
+                "event": "login_failed",
+                "email": email,
+                "reason": "unknown_email" if user is None else "wrong_password",
+            },
+        )
         # Rovnaká chyba pre zlý email aj zlé heslo, aby sa nedalo zistiť, ktorý email existuje.
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
@@ -114,6 +138,8 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     login_limiter.release(ip, attempt)  # úspešné prihlásenie sa do limitu nepočíta
+    bind_user(user.id)
+    logger.info("Login succeeded", extra={"event": "login_succeeded"})
 
     token = create_access_token(user.id)
     # max_age = cookie zmizne z prehliadača v tom istom čase, keď token vyprší.
@@ -138,6 +164,8 @@ def logout(
     db.execute(delete(RevokedToken).where(RevokedToken.expires_at < datetime.now(UTC)))
     db.add(RevokedToken(jti=token.jti, expires_at=token.expires_at))
     db.commit()
+    bind_user(token.user_id)
+    logger.info("Logout", extra={"event": "logout"})
     response.delete_cookie(ACCESS_COOKIE, **_cookie_options())
 
 

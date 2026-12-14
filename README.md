@@ -110,6 +110,24 @@ erDiagram
 - Oprávnenia kontroluje backend (`401` neprihlásený, `403` bez oprávnenia), nie len skryté tlačidlá.
 - nginx vynúti HTTPS a posiela bezpečnostné hlavičky (HSTS, Content-Security-Policy).
 
+## Logy
+
+Backend loguje na stdout, na Railway sú logy v záložke **Logs** služby backendu.
+
+- Každý request zapíše jeden riadok: metóda, cesta, status, trvanie, IP a `user_id`.
+- Každý request má `request_id`. Backend ho vracia v hlavičke `X-Request-ID` a pri chybe 500
+  aj v tele odpovede. Celý request sa potom dá v logoch nájsť filtrom `@request_id:<id>`.
+- Nečakaná chyba sa zapíše s celým tracebackom (`@event:unhandled_error`), klient vidí len
+  „Internal server error“ a `request_id`.
+- Dôležité udalosti majú pole `event`: `login_failed`, `login_rate_limited`, `user_registered`,
+  `vehicle_created`, `booking_cancelled` a ďalšie. Heslá ani tokeny sa nelogujú.
+
+Na produkcii je každý riadok JSON (Railway podľa neho filtruje), pri vývoji čitateľný text.
+Nastavenie: `LOG_LEVEL` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, predvolene `INFO`) a `LOG_FORMAT`
+(`json` alebo `text`, predvolene podľa `ENVIRONMENT`).
+
+Príklady filtrov v Railway: `@level:error`, `@status_code:500`, `@event:login_failed`, `@user_id:5`.
+
 ## Štruktúra
 
 ```

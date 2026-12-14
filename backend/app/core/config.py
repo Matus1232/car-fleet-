@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,6 +36,16 @@ class Settings(BaseSettings):
     # Prázdne = hlavičke neveríme a berieme IP priameho spojenia. Nastav ju len vtedy, keď sa na API
     # nedá dostať inak než cez túto proxy, inak by si ktokoľvek mohol poslať vymyslenú IP.
     client_ip_header: str = ""
+    # Od akej úrovne sa logy zapisujú: DEBUG, INFO, WARNING, ERROR. DEBUG ukáže aj volania /health.
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Formát logov: "json" (jeden JSON objekt na riadok, pre Railway) alebo "text" (pre človeka).
+    # Prázdne = text pri vývoji (environment=development), inak json.
+    log_format: Literal["json", "text"] | None = None
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _uppercase_log_level(cls, level: object) -> object:
+        return level.upper() if isinstance(level, str) else level
 
     @field_validator("database_url")
     @classmethod
@@ -53,6 +64,12 @@ class Settings(BaseSettings):
     @property
     def docs_enabled(self) -> bool:
         return self.environment == "development"
+
+    @property
+    def log_json(self) -> bool:
+        if self.log_format is not None:
+            return self.log_format == "json"
+        return self.environment != "development"
 
 
 settings = Settings()

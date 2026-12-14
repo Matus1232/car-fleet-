@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,6 +13,7 @@ from app.schemas.user import UserCreate, UserRead
 # Tento router je len pre admina: vie založiť účet s ľubovoľnou rolou, teda aj ďalšieho admina.
 # Ostatní sa registrujú sami cez POST /auth/register, kde vždy vznikne rola "driver".
 router = APIRouter(prefix="/users", tags=["users"], dependencies=[Depends(require_admin)])
+logger = logging.getLogger(__name__)
 
 
 def build_user(data: UserCreate) -> User:
@@ -37,4 +40,9 @@ def save_user(db: Session, user: User) -> User:
 
 @router.post("", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 def create_user(data: UserCreate, db: Session = Depends(get_db)):
-    return save_user(db, build_user(data))
+    user = save_user(db, build_user(data))
+    logger.info(
+        "User created by admin",
+        extra={"event": "user_created", "target_user_id": user.id, "role": user.role},
+    )
+    return user
