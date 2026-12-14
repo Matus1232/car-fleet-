@@ -15,7 +15,10 @@ from app.db.base import Base
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers=False: inak by fileConfig vypol všetky už vytvorené loggery.
+    # Testy spúšťajú migrácie v tom istom procese ako aplikáciu (conftest.py), takže by
+    # app.request, app.api.auth a ostatné od tej chvíle nezapísali nič.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
