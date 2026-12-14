@@ -39,11 +39,22 @@ function Dashboard({ version, filter, onFilter, onUnauthorized }: Props) {
 
   // Všetky tri čísla sa líšia len hodnotou, textom a filtrom, tak ich opíšeme zoznamom
   // a tlačidlá vyrobíme cez map() nižšie, namiesto troch skoro rovnakých kusov JSX.
-  const items: { filter: StkFilter | null; value: number | undefined; label: string; alert?: boolean }[] = [
+  // tone = farba čísla: 'warn' jantárová, 'alert' červená. Farba len vtedy, keď je číslo väčšie
+  // ako 0; nula je dobrá správa a má ostať čierna.
+  const items: { filter: StkFilter | null; value: number | undefined; label: string; tone?: 'warn' | 'alert' }[] = [
     { filter: null, value: stats?.total, label: 'Autá spolu' },
-    { filter: 'expiring', value: stats?.stk_expiring, label: `STK končí do ${STK_SOON_DAYS} dní` },
-    // Červená len vtedy, keď naozaj nejaké auto je po STK.
-    { filter: 'expired', value: stats?.stk_expired, label: 'Po STK', alert: (stats?.stk_expired ?? 0) > 0 },
+    {
+      filter: 'expiring',
+      value: stats?.stk_expiring,
+      label: `STK končí do ${STK_SOON_DAYS} dní`,
+      tone: (stats?.stk_expiring ?? 0) > 0 ? 'warn' : undefined,
+    },
+    {
+      filter: 'expired',
+      value: stats?.stk_expired,
+      label: 'Po STK',
+      tone: (stats?.stk_expired ?? 0) > 0 ? 'alert' : undefined,
+    },
   ]
 
   return (
@@ -55,7 +66,7 @@ function Dashboard({ version, filter, onFilter, onUnauthorized }: Props) {
         <button
           key={item.label}
           type="button"
-          className={item.alert ? 'stat alert' : 'stat'}
+          className={item.tone ? `stat ${item.tone}` : 'stat'}
           aria-pressed={filter === item.filter}
           onClick={() => onFilter(item.filter)}
         >

@@ -20,7 +20,7 @@ function StkCell({ validUntil }: { validUntil: string | null }) {
       <span className="date">{formatDate(validUntil)}</span>
       {days < 0 && <span className="badge alert">po termíne</span>}
       {days >= 0 && days <= STK_SOON_DAYS && (
-        <span className="badge">{days === 0 ? 'končí dnes' : `o ${daysLabel(days)}`}</span>
+        <span className="badge warn">{days === 0 ? 'končí dnes' : `o ${daysLabel(days)}`}</span>
       )}
     </>
   )
