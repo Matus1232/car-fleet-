@@ -1,3 +1,4 @@
+import logging
 from datetime import date, timedelta
 from typing import Literal
 
@@ -22,6 +23,7 @@ from app.schemas.vehicle import (
 # Dependency na celom routeri platí pre všetky jeho endpointy, žiadny sa tak nedá zabudnúť.
 # require_admin si sám zavolá get_current_user: bez tokenu vráti 401, bez roly admin 403.
 router = APIRouter(prefix="/vehicles", tags=["vehicles"], dependencies=[Depends(require_admin)])
+logger = logging.getLogger(__name__)
 
 # Najväčšia hodnota stĺpca INTEGER v PostgreSQL. Väčšie číslo by databáza odmietla chybou (500).
 PG_INT_MAX = 2_147_483_647
@@ -114,6 +116,14 @@ def create_vehicle(data: VehicleCreate, db: Session = Depends(get_db)):
     db.add(vehicle)
     _commit(db)
     db.refresh(vehicle)
+    logger.info(
+        "Vehicle created",
+        extra={
+            "event": "vehicle_created",
+            "vehicle_id": vehicle.id,
+            "license_plate": vehicle.license_plate,
+        },
+    )
     return vehicle
 
 
@@ -124,10 +134,15 @@ def update_vehicle(
     db: Session = Depends(get_db),
 ):
     vehicle = _get_or_404(db, vehicle_id)
-    for field, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    for field, value in changes.items():
         setattr(vehicle, field, value)
     _commit(db)
     db.refresh(vehicle)
+    logger.info(
+        "Vehicle updated",
+        extra={"event": "vehicle_updated", "vehicle_id": vehicle.id, "fields": sorted(changes)},
+    )
     return vehicle
 
 
@@ -137,3 +152,4 @@ def delete_vehicle(vehicle_id: int = Path(ge=1, le=PG_INT_MAX), db: Session = De
     db.commit()
     if result.rowcount == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vehicle not found")
+    logger.info("Vehicle deleted", extra={"event": "vehicle_deleted", "vehicle_id": vehicle_id})

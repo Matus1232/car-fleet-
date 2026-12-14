@@ -1,3 +1,4 @@
+import logging
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -16,6 +17,7 @@ from app.schemas.booking import BookingCreate, BookingRead
 # Rezervovať smie každý prihlásený (nielen admin), preto tu nie je require_admin.
 # Používateľa potrebujeme v každom endpointe, tak si ho pýtajú priamo funkcie.
 router = APIRouter(prefix="/bookings", tags=["bookings"])
+logger = logging.getLogger(__name__)
 
 # Server v Dockeri beží v UTC, servis je na Slovensku. "Teraz" preto rátame v slovenskom čase,
 # inak by sa o 10:30 dal ešte rezervovať termín o 10:00 (v UTC je vtedy len 9:30).
@@ -110,6 +112,15 @@ def create_booking(
             raise HTTPException(status.HTTP_409_CONFLICT, "This slot is already booked") from exc
         raise
     db.refresh(booking)
+    logger.info(
+        "Booking created",
+        extra={
+            "event": "booking_created",
+            "booking_id": booking.id,
+            "booking_date": booking.booking_date,
+            "hour": booking.hour,
+        },
+    )
     return _to_read(booking, user.email, user)
 
 
@@ -127,3 +138,11 @@ def cancel_booking(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You can cancel only your own bookings")
     db.execute(delete(Booking).where(Booking.id == booking_id))
     db.commit()
+    logger.info(
+        "Booking cancelled",
+        extra={
+            "event": "booking_cancelled",
+            "booking_id": booking_id,
+            "owner_user_id": booking.user_id,  # pri zrušení adminom je iný ako user_id
+        },
+    )

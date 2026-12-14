@@ -3,6 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.logging_setup import bind_user
 from app.core.security import ACCESS_COOKIE, TokenData, decode_access_token
 from app.db.session import get_db
 from app.models.revoked_token import RevokedToken
@@ -59,6 +60,7 @@ def get_current_user(token: TokenData = Depends(get_token), db: Session = Depend
     user = db.get(User, token.user_id)
     if user is None:  # token je platný, ale používateľa medzitým zmazali
         raise _credentials_error()
+    bind_user(user.id)  # odteraz má každý log tohto requestu aj user_id
     return user
 
 
