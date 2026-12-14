@@ -8,8 +8,15 @@
   --border-strong: #c9d0d8;
   --row-hover: #f8f9fb;
   --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --danger-border: #fecdca;
+  --warning: #b54708; /* STK čoskoro končí: ešte nie chyba, ale treba si to všimnúť */
+  --warning-bg: #fffaeb;
+  --warning-border: #fedf89;
   --radius: 6px;
-  --band: #e4edf7; /* bledomodrý šikmý pás na pozadí */
+  /* Jemný tieň pod kartami: karta pôsobí ako papier na stole, nie ako nakreslený obdĺžnik.
+     Je takmer neviditeľný schválne, väčší tieň by pôsobil lacno. */
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.05);
 }
 
 * {
@@ -18,7 +25,8 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Inter (načítaný v main.tsx); keby sa nenačítal, použije sa písmo systému */
+  font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 15px;
   line-height: 1.5;
   color: var(--text);
@@ -26,19 +34,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Bledomodrý pás šikmo cez stránku, len ozdoba v pozadí.
-   ::before je "pseudo-element": CSS si ho vyrobí samo, v HTML žiadny nie je.
-   position: fixed + inset: 0 = vrstva presne cez celé okno, pri posúvaní stránky stojí na mieste.
-   Pás nie je otočený obdĺžnik (ten by mohol trčať z okna a stránka by sa dala posúvať do strany),
-   ale prechod farieb: 115deg je smer, medzi 34 % a 52 % je modrá, okolo priehľadná.
-   z-index: -1 ho dá pod všetok obsah, pointer-events: none = klik ním prejde, akoby tam nebol. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(115deg, transparent 34%, var(--band) 34%, var(--band) 52%, transparent 52%);
+/* Jeden vzhľad zamerania (focus) pre všetko, na čo sa dá prejsť klávesom Tab:
+   čierny obrys 2px. :focus-visible = len pri ovládaní klávesnicou, po kliknutí myšou sa neukáže. */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 main,
@@ -188,6 +188,7 @@ h1 a {
   background: var(--surface) url('./assets/car-outline.svg') no-repeat right 8px bottom 4px / auto 86%;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 
@@ -235,6 +236,10 @@ button.stat:hover:not(:disabled) {
   color: var(--muted);
 }
 
+.stat.warn .stat-value {
+  color: var(--warning);
+}
+
 .stat.alert .stat-value {
   color: var(--danger);
 }
@@ -258,10 +263,17 @@ button.stat:hover:not(:disabled) {
   border-radius: 999px;
 }
 
+/* Tri stavy STK: bez štítku = v poriadku, jantárová = čoskoro končí, červená = po termíne */
+.badge.warn {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
 .badge.alert {
   color: var(--danger);
-  background: #fef3f2;
-  border-color: #fecdca;
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
 }
 
 /* Nad tabuľkou: nadpis s počtom áut vľavo, tlačidlo vpravo */
@@ -288,6 +300,7 @@ button.stat:hover:not(:disabled) {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 table {
@@ -297,9 +310,15 @@ table {
 
 th,
 td {
-  padding: 12px 16px;
+  padding: 12px;
   text-align: left;
   white-space: nowrap;
+}
+
+/* Prvý stĺpec má väčší okraj od rámika karty, medzi stĺpcami stačí menej */
+th:first-child,
+td:first-child {
+  padding-left: 16px;
 }
 
 th {
@@ -348,17 +367,39 @@ tfoot td {
   font-variant-numeric: tabular-nums; /* číslice rovnako široké -> dátumy pod sebou lícujú */
 }
 
-/* ŠPZ vyzerá ako malá tabuľka s orámovaním */
+/* ŠPZ vyzerá ako zmenšená slovenská značka: modrý EU pruh s "SK" vľavo, za ním číslo.
+   inline-flex dá pruh a text vedľa seba; overflow: hidden oreže pruh do zaoblených rohov. */
 .plate {
-  display: inline-block;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-right: 8px;
+  overflow: hidden;
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: 0.85rem;
   font-weight: 600;
+  line-height: 1.6;
   letter-spacing: 0.06em;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 4px;
+}
+
+/* Pruh nie je v HTML, vyrobí ho CSS (pseudo-element ::before). align-self: stretch = vysoký
+   ako celá ŠPZ, flex-end posunie "SK" dole ako na skutočnej značke. */
+.plate::before {
+  content: 'SK';
+  display: flex;
+  align-self: stretch;
+  align-items: flex-end;
+  padding: 0 3px 1px;
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  font-size: 0.55rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: #fff;
+  background: #1d4fa3;
 }
 
 /* Stĺpec s tlačidlami je zarovnaný doprava */
@@ -391,6 +432,7 @@ form {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 /* Panel so servisom potrebuje celú šírku, je v ňom tabuľka */
@@ -468,11 +510,13 @@ select:hover {
   border-color: var(--muted);
 }
 
+/* Pole, do ktorého píšeš: čierny okraj hrubý 2px (1px border + 1px tieň), rovnako hrubý
+   a rovnako čierny ako obrys tlačidla pri :focus-visible hore. Pole ho má aj po kliknutí myšou. */
 input:focus,
 select:focus {
   outline: none;
   border-color: var(--text);
-  box-shadow: 0 0 0 3px rgb(17 20 24 / 0.1);
+  box-shadow: 0 0 0 1px var(--text);
 }
 
 /* Tlačidlá */
@@ -521,12 +565,7 @@ button.ghost:hover:not(:disabled) {
 
 button.ghost.danger:hover:not(:disabled) {
   color: var(--danger);
-  background: #fef3f2;
-}
-
-button:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
+  background: var(--danger-bg);
 }
 
 button:disabled {
@@ -559,8 +598,8 @@ td .actions {
   padding: 10px 12px;
   font-size: 0.875rem;
   color: var(--danger);
-  background: #fef3f2;
-  border: 1px solid #fecdca;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
   border-radius: var(--radius);
 }
 
@@ -602,11 +641,6 @@ td .actions {
   background: #2b3138;
 }
 
-.button-link:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
 /* Cenník: názov služby tučne, popis sivou, poznámka pod tabuľkou */
 td.strong {
   font-weight: 600;
@@ -633,6 +667,7 @@ td.strong {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 .coming-soon img {
@@ -686,6 +721,7 @@ td.strong {
   background-repeat: no-repeat;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   transition: border-color 0.15s;
 }
 
@@ -753,6 +789,7 @@ td.strong {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   overflow: hidden; /* rohy políčok neprečnievajú cez zaoblenie karty */
 }
 
